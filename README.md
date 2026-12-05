@@ -2,6 +2,12 @@
 
 > **一句话介绍**：一套专门为 **Goo Engine 4.4** 编写的《绝区零》风格卡通着色器节点组。你可以直接把 `ZZZ_Toon_Core.blend` 里的节点组追加（Append）到任何材质中使用；配套自动化脚本请看 [Teyvat0/zzz-toon-plugin](https://github.com/Teyvat0/zzz-toon-plugin)。
 
+![ZZZ_Toon 渲染效果总览](docs/images/showcase_trio.jpg)
+
+![面部 SDF 与边缘光特写](docs/images/showcase_closeup.jpg)
+
+*以上均为 Goo Engine 4.4 使用 ZZZ_Toon 节点组直出效果（仓库不含角色模型与贴图）。*
+
 > [!IMPORTANT]
 > **声明**：非官方同人工程，与米哈游（miHoYo / HoYoverse）无关。仓库中不含任何游戏贴图、角色模型或游戏数值资产。
 
@@ -115,3 +121,7 @@ blender --factory-startup -b --python export.py
 
 - **Python 源代码**（`zzz_toon/*.py` 与 `export.py`）：采用 **MIT License**（见 [LICENSE-MIT.txt](LICENSE-MIT.txt)），可自由嵌入商业或开源插件（包括 GPL-3.0 项目）。
 - **导出的 Blender 节点资产**（[ZZZ_Toon_Core.blend](ZZZ_Toon_Core.blend)）：采用 **CC BY 4.0**（见 [LICENSE.txt](LICENSE.txt)），可自由使用、修改与商用，分发 `.blend` 资产时请署名 `ZZZ_Toon by Teyvat0 (CC BY 4.0)`。
+
+### 开发方式
+
+本项目的代码、测试与文档由 [dsh（DeepSeek Harness）](https://github.com/deepseek-ai/deepseek-harness) 及 Antigravity（Gemini）驱动的 AI 编程代理协助完成，参与的模型包括 Opus 5.5、Sonnet 5.5、GPT 6.1 Sol、DeepSeek V4.1 Flash 与 Gemini。作者负责需求、方向与验收。
