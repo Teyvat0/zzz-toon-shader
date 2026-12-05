@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint-and-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile Python sources
+        run: python -B -m compileall -q zzz_toon export.py
+      - name: Check AST and export contract
+        run: |
+          python -B - << 'PY'
+          import ast
+          import re
+          from pathlib import Path
+
+          files = sorted(Path('zzz_toon').glob('*.py')) + [Path('export.py')]
+          for p in files:
+              text = p.read_text(encoding='utf-8')
+              assert 'SPDX-License-Identifier: MIT' in text, f'Missing SPDX header: {p}'
+              assert not re.search(r'[A-Za-z]:[\\\\/]', text), f'Machine path leaked: {p}'
+              ast.parse(text, filename=str(p))
+
+          export_text = Path('export.py').read_text(encoding='utf-8')
+          assert 'compress=True' in export_text, 'export.py must compress .blend'
+          assert 'ZZZ_Toon_Core.blend' in export_text
+          print(f'Checked {len(files)} files successfully.')
+          PY

@@ -1,4 +1,12 @@
 __pycache__/
+*.pyc
+*.pyo
+*.blend1
+*.blend2
 *.bak*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
 验证/
 交付/

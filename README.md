@@ -1,71 +1,117 @@
-# ZZZ_Toon
+# ZZZ_Toon（绝区零风格卡通着色器节点组）
 
-面向 Goo Engine 4.4 的卡通着色器，目标是接近《绝区零》的角色渲染。它是一组节点组，可以单独 Append 到任何材质里使用；[仿ZZZ渲染 · MMD 插件](https://github.com/Teyvat0/zzz-toon-plugin) 用它给 MMD 模型批量配置材质。
+> **一句话介绍**：一套专门为 **Goo Engine 4.4** 编写的《绝区零》风格卡通着色器节点组。你可以直接把 `ZZZ_Toon_Core.blend` 里的节点组追加（Append）到任何材质中使用；配套自动化脚本请看 [Teyvat0/zzz-toon-plugin](https://github.com/Teyvat0/zzz-toon-plugin)。
 
-> 同人性质的非官方项目，与米哈游无关。仓库不含游戏贴图或游戏数据。
+> [!IMPORTANT]
+> **声明**：非官方同人工程，与米哈游（miHoYo / HoYoverse）无关。仓库中不含任何游戏贴图、角色模型或游戏数值资产。
 
-## 内容
+---
 
-`ZZZ_Toon_Core.blend` 里有三个节点组（Append 即可用，已设 Fake User）：
+## 一、包里有什么（三个核心节点组）
 
-| 节点组 | 作用 |
-|---|---|
-| `ZZZ_Toon_Core` | 主着色器。59 个输入，分 Surface / Shade / Specular / Rim / Face / MatCap / Grade 七组；输出 `Shader`、`Color`、`Avatar`、`AOV Normal`、`AOV Rim` |
-| `ZZZ_Toon_Maps` | 把游戏的 `_N` / `_M` / `_A` 三类贴图拆成通用通道：`Normal`、`Shade Bias`、`AO`、`Metal`、`Spec Mask`、`Smooth`、`ID`、`MatCap Mask`、`MatCap UV` |
-| `ZZZ_Toon_Outline` | 描边壳使用的着色器。按材质 ID 从 5 个调色板颜色里取色，深色衣料上自动压暗 |
+打开或追加 [ZZZ_Toon_Core.blend](ZZZ_Toon_Core.blend) 时，你会看到 3 个已开启防误删（Fake User）的节点组：
 
-## 在 Blender 里使用
+| 节点组名称 | 作用 | 普通使用需不需要动里面 |
+|---|---|---|
+| **`ZZZ_Toon_Core`** | **核心渲染节点**：负责三段卡通阴影、脸部 SDF 阴影、鼻尖线、发丝高光、金属 MatCap 反射、边缘光以及 ACES 调色。 | 不用拆开改内部，只连外部插槽即可 |
+| **`ZZZ_Toon_Maps`** | **游戏贴图拆包器**：把游戏里红绿蓝黄杂糅在一起的 `_N` / `_M` / `_A` 数据贴图，自动翻译成插件能直接读懂的 `Normal`、`Metal`、`Spec Mask` 等通用端口。 | 不用动，直接连给 `ZZZ_Toon_Core` |
+| **`ZZZ_Toon_Outline`** | **描边壳材质节点**：给加厚外翻的描边壳上色，按材质 ID 自动取 5 组描边色并在深色区域压暗。 | 连到外层描边材质的输出即可 |
 
-1. 在 Goo Engine 4.4 里用 文件 → 链接 / 追加，从 `ZZZ_Toon_Core.blend` 追加节点组。
-2. 在材质里加一个 `ZZZ_Toon_Core` 组节点，接到 Material Output。
-3. 至少设置这些输入：
-   - `Base Color`：底色或贴图。
-   - `Domain`：1 脸、2 眼睛、3 身体。
-   - `Light Dir`：指向光源的世界方向。
-   - `Head Forward` / `Head Right` / `Head Center`：脸的朝向、角色右侧、头部中心，只有脸部的 SDF 阴影用到。
-4. 材质混合模式用 OPAQUE、HASHED 或 CLIP。BLEND 模式下 `ScreenspaceInfo` 返回的是背景深度，接触阴影和边缘光会失效。
+---
 
-## 光照与材质
+## 二、4 步快速接入任何模型材质
 
-- **明暗**：用半兰伯特（与光强无关）乘接收阴影，再加光照贴图 B 通道给出的 `Shade Bias`（范围 ±2）。
-- **三段色**：亮部、浅影、深影。阴影色在近处只保留色相，远处保留全色，明暗交界处有暖色的 `Terminator Glow`。
-- **接触阴影**：沿光线在视空间偏移约 1 cm（乘 `Model Scale`），前方遮挡超过约 1.5 cm 才变暗。
-- **脸**：用 `Light Dir` 和 `Head Forward` / `Head Right` 求水平夹角，以 SDF 的 R 通道做阈值，左右镜像按光源所在一侧切换。SDF 的 A 通道是 `Face Mask`，颈部和下颌回到身体光照。鼻尖线读脸贴图的 Alpha，只在平视时显示。
-- **头发高光**：`Hair Spec` 大于 0 时使用发丝模型，手绘的 `Spec Mask` 与半角项先相加再取阈值；头部球面法线只在 `Head Sphere` 半径内生效。
-- **金属**：`Chrome` 让金属像素显示 MatCap 反光，`Chrome Tint` 按底色色相染色。
-- **MatCap**：`MatCap`、`MatCap Alpha`、`MatCap Mode`（0 插值、1 相加、2 叠加）。需要按材质 ID 自行接线。
-- **边缘光**：沿法线的屏幕方向偏移取深度，深度差达到 12 到 30 cm 才亮，用 screen 混合，不会过曝。`AOV Rim` 把受光一侧的边缘光颜色交给合成器。
-- **输出前**：曝光、ACES 混合（`Tone Curve`）、饱和度。眼睛不走这一步，只受 `Eye Saturation` 影响。
-- 只有眼睛（`Domain` = 2）把贴图 Alpha 接进 `Alpha`；头发和身体保持不透明，穿透效果交给合成器的 Hair / Eye AOV。
-- `Multiply Mode` = 1 时用透明 BSDF 乘背景，适合眼影这类暗色叠层。
+### 第 1 步：准备环境与追加节点
+1. 请务必使用 **Goo Engine 4.4**（依赖 `ShaderInfo` 与 `ScreenspaceInfo` 节点，普通官方 Blender 缺失这两个节点会报错无法运行）。
+2. 在菜单栏点击 **文件 → 追加 (Append)**，选中 `ZZZ_Toon_Core.blend` → `NodeTree`，把上述 3 个节点组追加进你的工程。
 
-## 重新生成
+### 第 2 步：正确设置贴图色彩空间（最容易踩坑！）
 
-节点组全部由 `zzz_toon/` 里的 Python 代码构建，`.blend` 是导出的结果：
+> [!WARNING]
+> **千万注意色彩空间！**
+> 所有**法线 / 数据 / 遮罩类贴图**在 Blender Image Texture 节点上**必须选 `Non-Color`（非颜色）**！如果误留成默认的 `sRGB`，法线会歪、阴影接缝会变黑、金属度也会全乱！
+
+| 常见游戏贴图后缀 | 应该接哪里 | 色彩空间设置 |
+|---|---|---|
+| `_D` / `_MainTex`（固有色主图） | `ZZZ_Toon_Core.Base Color`（颜色）<br>脸部另外把它的 Alpha 连给 `Nose Alpha` | **`sRGB`** |
+| `_N` / `_LightTex`（身体法线+阴影偏移） | `ZZZ_Toon_Maps.Light Tex` | **`Non-Color`** |
+| `_FaceMap` / 脸部 `_LightTex`（脸部阴影） | **不进 Maps！** 单独 Split RGB：<br>原图连 `Face SDF`/`Face Edge`，横向翻转 `(1-u, v)` 采样连 `Mirror` | **`Non-Color`** |
+| `_M` / `_OtherDataTex`（ID / 金属 / 高光） | `ZZZ_Toon_Maps.Other Data` | **`Non-Color`** |
+| `_A` / `_OtherDataTex2`（光滑度 / MatCap 遮罩） | `ZZZ_Toon_Maps.Other Data 2` | **`Non-Color`** |
+| `_MatCapTex`（环境球反光贴图） | UV 输入接 `ZZZ_Toon_Maps.MatCap UV`，颜色连 `ZZZ_Toon_Core.MatCap` | **`sRGB`** |
+
+### 第 3 步：设置材质域和必填向量
+1. 将材质属性中的 **混合模式（Blend Method）** 设为 **`OPAQUE`、`HASHED` 或 `CLIP`**（不要用 `BLEND` 半透明混合，否则屏幕空间接触阴影和边缘光会穿帮到背景上）。
+2. **`Domain`（着色域）必填**：
+   - `1` = 脸部（走 SDF 光照和鼻尖线，自动按 `Face Mask` 在脖子和下颌过渡回身体光照）
+   - `2` = 眼睛 / 眉毛 / 牙齿（保持原图纯净色，不受色调曲线压偏）
+   - `3` = 身体 / 衣服 / 头发
+3. **光照与头部坐标向量**（建议由几何节点 / 驱动实时喂给材质）：
+   - **`Light Dir`**：世界空间中**指向光源**的方向向量；
+   - **`Head Center`、`Head Forward`、`Head Right`**：仅脸部阴影和发丝球面高光用到，分别是头部世界位置、面朝正前方的向量、头部右侧向量。
+
+### 第 4 步：连接输出
+- 将 `ZZZ_Toon_Core` 的 **`Shader`** 连接到材质输出节点的 **`Surface`**。
+- 若使用双层合成（眼睛透过头发 / 屏幕空间加宽边缘光），可将 **`Avatar`**、**`AOV Normal`**、**`AOV Rim`** 连向对应的 `Output AOV` 节点。
+
+---
+
+## 三、贴图颜色通道速查表
+
+当你手动调试材质时，这张表能帮你一眼看懂每一张怪异的红红绿绿贴图各在管什么：
+
+| 贴图 | R（红）通道 | G（绿）通道 | B（蓝）通道 | A（透明）通道 |
+|---|---|---|---|---|
+| **身体 `_N` (`LightTex`)** | 切线空间法线 X | 切线空间法线 Y | 阴影偏移 `Shade Bias`（0.5 为中性） | 未使用 |
+| **身体 `_M` (`OtherData`)** | 材质分区 ID（`0 / 0.2 / 0.4 / 0.6 / 0.8` 共 5 档） | 金属度 `Metal` | 高光遮罩 `Spec Mask` | 未使用 |
+| **身体 `_A` (`OtherData2`)** | 预留 AO（当前暂不乘入光照） | 光滑度 `Smooth` | MatCap 遮罩 `MatCap Mask` | 未使用（头发中 `1-Alpha` 用于透发 AOV） |
+| **脸部 `_FaceMap`** | 脸部阴影分布阈值（SDF） | 鼻梁/唇周锐化边界 `Face Edge` | **忽略**（勿接入 `Shade Bias`） | `Face Mask`（0 处退回身体阴影） |
+| **脸部 `_D` (`MainTex`)** | 脸部基础颜色 R | 脸部基础颜色 G | 脸部基础颜色 B | `< 1` 的像素标记绘出的鼻尖线 |
+
+---
+
+## 四、常用调参指南
+
+1. **调阴影位置与深浅**（`Shade` 面板）
+   - `Light Edge`（默认 `0.665`）：亮部与阴影的交界线，越大阴影面积越大。
+   - `Shadow Depth`（`0.33`）：浅阴影与最深阴影之间的跨度。
+   - `Softness`（`0.03`）：身体阴影边缘柔和度；脸部软硬单独看 `Face Soft`。
+   - `Shallow Tint` / `Deep Tint`：浅影和深影染色；`Shade Gain` 控制阴影整体明暗。
+   - `AO`：当前版本作为**预留接口**保留插槽以维持既有出图曲线，不直接改变暗部亮度。
+2. **调头发丝高光与发箍球面范围**（`Specular` 面板）
+   - `Hair Spec`：大于 `0` 时自动启用《绝区零》式发丝高光模型（数值越大越亮）。
+   - `Hair Soft`（`0.01 ~ 1.0`，默认 `0.5`）：发丝亮块边缘柔和度。
+   - `Head Sphere`（`0 ~ 2.0`，默认 **`0.28`**）：以 **`Head Center`** 为中心、按 `Model Scale` 缩放的球面法线半径（单位：米）。`0.28m` 刚好温柔包住头部和前刘海避免碎法线闪烁，设 `0` 则完全关闭球面法线。
+3. **调金属质感**（`Specular` 面板）
+   - `Metal = 1` 时高光强度可超白（内置安全混合不会因高光过亮出现边缘黑斑），配合 `Chrome`（1.0）与 `Chrome Tint`（1.0）可让金色或冷金属自带环境球反光。
+4. **调边缘光与鼻尖线**（`Rim` / `Face` 面板）
+   - `Rim Strength` / `Rim Width`：材质自带的屏幕空间深度边缘光，宽度与深度阈值会随 `Model Scale` 等比例缩放。
+   - `Nose Line`（`1` 开 `0` 关）：平视门槛 `Nose Front`（`0.92`）、俯视门槛 `Nose Down`（`0.62`），仰俯视角和距离都会正确触发。
+5. **模型不是 1:1 标准米制怎么办？**
+   - 调节 `Surface` 面板的 **`Model Scale`**，所有接触阴影距离、边缘光厚度和 `Head Sphere` 球半径都会按比例自适应。
+
+---
+
+## 五、从 Python 源码重新生成 `.blend` 与开源许可
+
+本着色器全部节点完全由 `zzz_toon/` 下的纯 Python 脚本生成，不包含任何手工黑盒连线：
 
 ```bash
+# 在 Goo Engine 4.4 下重新导出压缩版 ZZZ_Toon_Core.blend（并自动运行节点拓扑自检）
 blender --factory-startup -b --python export.py
 ```
 
-| 文件 | 内容 |
+| 文件 | 用途 |
 |---|---|
-| `zzz_toon/toon_core.py` | `ZZZ_Toon_Core` 的输入表与接口 |
-| `zzz_toon/toon_build.py` | `ZZZ_Toon_Core` 的节点构建 |
-| `zzz_toon/toon_maps.py` | `ZZZ_Toon_Maps` |
-| `zzz_toon/toon_outline.py` | `ZZZ_Toon_Outline` 与描边几何节点的常量 |
-| `zzz_toon/toon_surface.py` | 把 Core / Maps 接进材质的辅助函数 |
-| `zzz_toon/toon_lib.py` | 搭节点用的小工具 |
+| `zzz_toon/toon_core.py` | `ZZZ_Toon_Core` 接口定义、面板分组与参数提示 |
+| `zzz_toon/toon_build.py` | `ZZZ_Toon_Core` 全部节点网络构建与分区布局 |
+| `zzz_toon/toon_maps.py` | `ZZZ_Toon_Maps` 贴图通道解包节点组 |
+| `zzz_toon/toon_outline.py` | `ZZZ_Toon_Outline` 描边材质与厚度常量 |
+| `zzz_toon/toon_surface.py` | 下游插件连接 `Core` / `Maps` / `MatCap` 的公共桥接模块 |
+| `zzz_toon/toon_lib.py` | 节点生成与框架分组工具 |
+| `export.py` | Goo 环境检查、全节点拓扑自检及压缩原子导出脚本 |
 
-这些文件与插件仓库里的 `toon_*.py` 是同一份代码。
+### 双重开源许可说明
 
-## 许可
-
-本着色器以 **CC BY 4.0** 发布，全文见 [LICENSE.txt](LICENSE.txt)：可以自由使用、修改和商用，需要署名并说明是否做了修改。
-
-署名示例：ZZZ_Toon 着色器 by Teyvat0，CC BY 4.0。
-
-## 开发方式
-
-本着色器的设计、代码与文档由 [dsh（DeepSeek Harness）](https://github.com/deepseek-ai/deepseek-harness) 驱动的 AI 编程代理完成，使用的模型有 Opus 5.5、Sonnet 5.5、GPT 6.1 Sol 和 DeepSeek V4.1 Flash。作者负责需求、方向与验收。
-
-[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+- **Python 源代码**（`zzz_toon/*.py` 与 `export.py`）：采用 **MIT License**（见 [LICENSE-MIT.txt](LICENSE-MIT.txt)），可自由嵌入商业或开源插件（包括 GPL-3.0 项目）。
+- **导出的 Blender 节点资产**（[ZZZ_Toon_Core.blend](ZZZ_Toon_Core.blend)）：采用 **CC BY 4.0**（见 [LICENSE.txt](LICENSE.txt)），可自由使用、修改与商用，分发 `.blend` 资产时请署名 `ZZZ_Toon by Teyvat0 (CC BY 4.0)`。
