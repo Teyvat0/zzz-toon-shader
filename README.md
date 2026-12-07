@@ -19,8 +19,8 @@
 
 | 节点组名称 | 作用 | 普通使用需不需要动里面 |
 |---|---|---|
-| **`ZZZ_Toon_Core`** | **核心渲染节点**：负责三段卡通阴影、脸部 SDF 阴影、鼻尖线、发丝高光、金属 MatCap 反射、边缘光以及 ACES 调色。 | 不用拆开改内部，只连外部插槽即可 |
-| **`ZZZ_Toon_Maps`** | **游戏贴图拆包器**：把游戏里红绿蓝黄杂糅在一起的 `_N` / `_M` / `_A` 数据贴图，自动翻译成插件能直接读懂的 `Normal`、`Metal`、`Spec Mask` 等通用端口。 | 不用动，直接连给 `ZZZ_Toon_Core` |
+| **`ZZZ_Toon_Core`** | **核心渲染节点（v0.3.0）**：68 个输入 / 6 个输出（Surface / Shade / Specular / Rim / Face / MatCap / Grade / Emission 八组）。负责三段卡通阴影、脸部 SDF、鼻尖线、独立面部光与中心高光、非皮肤反照率提纯、发丝高光、金属 MatCap 反射、自发光、前刘海遮罩与 ACES 调色。 | 不用拆开改内部，只连外部插槽即可 |
+| **`ZZZ_Toon_Maps`** | **游戏贴图拆包器**：把游戏里红绿蓝黄杂糅在一起的 `_N` / `_M` / `_A` 数据贴图，自动翻译成插件能直接读懂的 `Normal`、`Metal`、`Spec Mask`、`Emission Mask` 等 10 个通用端口。 | 不用动，直接连给 `ZZZ_Toon_Core` |
 | **`ZZZ_Toon_Outline`** | **描边壳材质节点**：给加厚外翻的描边壳上色，按材质 ID 自动取 5 组描边色并在深色区域压暗。 | 连到外层描边材质的输出即可 |
 
 ---
@@ -58,7 +58,7 @@
 
 ### 第 4 步：连接输出
 - 将 `ZZZ_Toon_Core` 的 **`Shader`** 连接到材质输出节点的 **`Surface`**。
-- 若使用双层合成（眼睛透过头发 / 屏幕空间加宽边缘光），可将 **`Avatar`**、**`AOV Normal`**、**`AOV Rim`** 连向对应的 `Output AOV` 节点。
+- 若使用双层合成（眼睛透过头发 / 屏幕空间加宽边缘光），可将 **`Avatar`**、**`AOV Normal`**、**`AOV Rim`**、**`Hair Front`**（前刘海定向眼透遮罩）连向对应的 `Output AOV` 节点。
 
 ---
 
@@ -70,7 +70,7 @@
 |---|---|---|---|---|
 | **身体 `_N` (`LightTex`)** | 切线空间法线 X | 切线空间法线 Y | 阴影偏移 `Shade Bias`（0.5 为中性） | 未使用 |
 | **身体 `_M` (`OtherData`)** | 材质分区 ID（`0 / 0.2 / 0.4 / 0.6 / 0.8` 共 5 档） | 金属度 `Metal` | 高光遮罩 `Spec Mask` | 未使用 |
-| **身体 `_A` (`OtherData2`)** | 预留 AO（当前暂不乘入光照） | 光滑度 `Smooth` | MatCap 遮罩 `MatCap Mask` | 未使用（头发中 `1-Alpha` 用于透发 AOV） |
+| **身体 `_A` (`OtherData2`)** | 预留 AO（当前暂不乘入光照） | 光滑度 `Smooth` | MatCap 遮罩 `MatCap Mask` / 自发光遮罩 `Emission Mask` | 未使用（前刘海眼透改由 `Hair Front` 驱动） |
 | **脸部 `_FaceMap`** | 脸部阴影分布阈值（SDF） | 鼻梁/唇周锐化边界 `Face Edge` | **忽略**（勿接入 `Shade Bias`） | `Face Mask`（0 处退回身体阴影） |
 | **脸部 `_D` (`MainTex`)** | 脸部基础颜色 R | 脸部基础颜色 G | 脸部基础颜色 B | `< 1` 的像素标记绘出的鼻尖线 |
 
@@ -88,11 +88,14 @@
    - `Hair Spec`：大于 `0` 时自动启用《绝区零》式发丝高光模型（数值越大越亮）。
    - `Hair Soft`（`0.01 ~ 1.0`，默认 `0.5`）：发丝亮块边缘柔和度。
    - `Head Sphere`（`0 ~ 2.0`，默认 **`0.28`**）：以 **`Head Center`** 为中心、按 `Model Scale` 缩放的球面法线半径（单位：米）。`0.28m` 刚好温柔包住头部和前刘海避免碎法线闪烁，设 `0` 则完全关闭球面法线。
-3. **调金属质感**（`Specular` 面板）
-   - `Metal = 1` 时高光强度可超白（内置安全混合不会因高光过亮出现边缘黑斑），配合 `Chrome`（1.0）与 `Chrome Tint`（1.0）可让金色或冷金属自带环境球反光。
-4. **调边缘光与鼻尖线**（`Rim` / `Face` 面板）
+3. **调金属质感与高光细节**（`Specular` / `Surface` 面板）
+   - `Metal = 1` 时高光强度可超白（内置安全混合不会因高光过亮出现边缘黑斑），`Metal Diffuse Darken`（默认 `0.96`）压暗金属漫反射以保留反光对比，配合 `Chrome`（1.0）与 `Chrome Tint`（1.0）可让金色或冷金属自带环境球反光。
+   - `Glossiness` × `Smooth`、`Spec Size`（`_HighlightShape`）与 `Spec Soft`（`_ShapeSoftness`）支持随材质贴图或 JSON 逐材质 ID 动态驱动；非皮肤区域可用 `Albedo Purify` 增强反照率色彩纯度。
+4. **调脸部独立光照、边缘光、自发光与眼睛染色**（`Face` / `Rim` / `Emission` 面板）
+   - **`Face Light Dir`**：可选独立面部主光向量，未连接时自动回退到 `Light Dir`；`Face Spec Mask` 与 `Face Spec Strength` 控制面部中心柔和微高光。
    - `Rim Strength` / `Rim Width`：材质自带的屏幕空间深度边缘光，宽度与深度阈值会随 `Model Scale` 等比例缩放。
    - `Nose Line`（`1` 开 `0` 关）：平视门槛 `Nose Front`（`0.92`）、俯视门槛 `Nose Down`（`0.62`），仰俯视角和距离都会正确触发。
+   - **`Emission Color` / `Emission Strength`**：接入自发光通道（支持超白 HDR 输出给后期多级 Bloom）；`toon_surface.py` 支持将 `_EyeColorMap`（`Eye_E`）以乘法模式叠加到眼睛底色上。
 5. **模型不是 1:1 标准米制怎么办？**
    - 调节 `Surface` 面板的 **`Model Scale`**，所有接触阴影距离、边缘光厚度和 `Head Sphere` 球半径都会按比例自适应。
 
