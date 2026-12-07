@@ -1,4 +1,4 @@
-# ZZZ_Toon 着色器完整实现流程（v0.3.1）
+# ZZZ_Toon 着色器完整实现流程（v0.4.0）
 
 本文档说明 `ZZZ_Toon`（面向 **Goo Engine 4.4** 的《绝区零》风格卡通着色器节点库）的完整数据流、四阶段模块化拆分、关键数学公式，以及通过纯 Python 脚本重建与自检 `.blend` 的工程流程。
 
@@ -128,7 +128,7 @@ flowchart LR
 | 子节点组 | 核心逻辑与数学公式 |
 |---|---|
 | **`_ZZZ_05_BodyLighting`** | 调用 Goo `ShaderNodeShaderInfo`：$\text{lit} = \text{CastShadows} \times (1 - \text{ContactShadow})$，经 `Receive Shadow` 门控后与 `Half-lambert` 相乘并加上 `Shade Bias`（眼睛域 `Is Eye=1` 时强制提亮为 `2.0`）。同时利用**纯几何法线 `ShaderInfo` 与贴图法线 `ShaderInfo` 的半兰伯特差值**，配合 `Detail Dark` 用伽马 `1 + 1.5·dd` 对微细凹陷处做暗部强化。 |
-| **`_ZZZ_06_FaceSDF`** | 在头部局部坐标系计算水平方位角 $\theta = \operatorname{atan2}(L \cdot \text{Right},\ -L \cdot \text{Fwd}) / \pi$；依据 $\text{sign}(L \cdot \text{Right})$ 自动切换左/右镜像 `Face SDF` 与 `Face Edge`。对高绿通道区域（鼻梁/嘴唇）启用锐化除数 $(4 \cdot \text{soft} + 1)$ 并经 `Nose Shade` 插值；减去角度阈值 $(1 - |\theta|)\cdot\text{FaceShadow}$ 与 `0.5 * ReceiveShadow * ContactShadow`，输出 `T Face`、`Face Soft Out` 与 `Face Region = Is Face * Face Mask`。 |
+| **`_ZZZ_06_FaceSDF`** | 1. **UV SDF 路径（`Face Normal Mix = 0`）**：在头部局部坐标系计算水平方位角 $\theta = \operatorname{atan2}(L \cdot \text{Right},\ -L \cdot \text{Fwd}) / \pi$；依据 $\text{sign}(L \cdot \text{Right})$ 自动切换左/右镜像 `Face SDF` 与 `Face Edge`。对高绿通道区域（鼻梁/嘴唇）启用锐化除数 $(4 \cdot \text{soft} + 1)$ 并经 `Nose Shade` 插值；减去角度阈值 $(1 - |\theta|)\cdot\text{FaceShadow}$ 与 `0.5 * ReceiveShadow * ContactShadow`。<br>2. **3D 头部椭球兜底路径（`Face Normal Mix = 1`）**：在头心局部正交基 $(R, F, U)$ 中构造前突偏置的理想头部椭球法线 $N_{\text{ellip}} = \operatorname{norm}(R\, d_x + F\,(0.78 \max(d_y, 0) + 0.03\, S) + U\,(0.35\, d_z))$ 并与网格法线按 `Face Ellipsoid Blend` 混合；将 `Face Light Dir` 垂直分量衰减至 `0.30` 得 $L_{\text{flat}}$ 求半兰伯特并与 `Face Normal Mix` 混合两路结果。最终输出 `T Face`、`Face Soft Out` 与 `Face Region = Is Face * Face Mask`。 |
 | **`_ZZZ_07_ShadePalette`** | 根据相机距离 $\text{clamp}((Z / \text{SafeScale}) \cdot 0.437, 0, 1)$ 在“去亮度纯色相（远景保持色彩识别）”与原设阴影色之间插值；分别乘以 `Shade Gain * 0.791`（浅阴影）与 `Shade Gain * 0.61`（深阴影），并用 `Lit Bleed` 生成亮部溢色基底 `Lit Base`。 |
 | **`_ZZZ_08_ToonBands`** | **身体与脸部共用同一个子节点组**：以 `Light Edge ± Softness` 计算亮暗交界 `s1`，以 `Light Edge - Shadow Depth ± Softness` 计算浅深阴影交界 `s2`；当 `Is Face=1` 时仅在屏幕接触阴影处触发二段深阴影 $\max(s_2, 1 - \text{occ})$；在亮面边缘叠加 `2 * Softness` 宽度的暖色次表面终结线 `Terminator Glow`。顶层按 `Face Region` 混合 Body 与 Face 结果。 |
 
@@ -168,7 +168,7 @@ flowchart LR
 | 文件 | 职责 |
 |---|---|
 | `zzz_toon/toon_lib.py` | 节点构造封装 `G`、零偏移彩色 `NodeFrame`、局部 `sub_input`（自动隐藏未连线端口）、以及基于 Kahn 拓扑排序与分 Stage 无重叠网格的 `layout_group()` 自动排版器 |
-| `zzz_toon/toon_core.py` | 定义 `ZZZ_Toon_Core` 对外 68 输入 / 6 输出接口契约与 8 个面板分组 |
+| `zzz_toon/toon_core.py` | 定义 `ZZZ_Toon_Core` 对外 70 输入 / 6 输出接口契约与 8 个面板分组 |
 | `zzz_toon/toon_build.py` | 构建 13 个内部子模块（`_ZZZ_01_Entry` ~ `_ZZZ_13_OutputAOV`）并组装四阶段顶层管道 |
 | `zzz_toon/toon_maps.py` | 构建 `ZZZ_Toon_Maps`（三阶段 Frame 排版） |
 | `zzz_toon/toon_outline.py` | 构建 `ZZZ_Toon_Outline`（三阶段 Frame 排版） |

@@ -19,7 +19,7 @@
 
 | 节点组名称 | 作用 | 普通使用需不需要动里面 |
 |---|---|---|
-| **`ZZZ_Toon_Core`** | **核心渲染节点（v0.3.1）**：68 个输入 / 6 个输出（Surface / Shade / Specular / Rim / Face / MatCap / Grade / Emission 八组）。顶层按 **4 大彩色阶段、13 个清晰子节点组** 模块化封装，负责三段卡通阴影、脸部 SDF、鼻尖线、独立面部光与中心高光、非皮肤反照率提纯、发丝高光、金属 MatCap 反射、自发光、前刘海遮罩与 ACES 调色。 | 不用拆开改内部；双击任意阶段模块可清晰查看或微调 |
+| **`ZZZ_Toon_Core`** | **核心渲染节点（v0.4.0）**：70 个输入 / 6 个输出（Surface / Shade / Specular / Rim / Face / MatCap / Grade / Emission 八组）。顶层按 **4 大彩色阶段、13 个清晰子节点组** 模块化封装，负责三段卡通阴影、UV 对称脸部 SDF 与无 SDF 3D 头部椭球兜底光照、鼻尖线、独立面部光与中心高光、非皮肤反照率提纯、发丝高光、金属 MatCap 反射、自发光、前刘海遮罩与 ACES 调色。 | 不用拆开改内部；双击任意阶段模块可清晰查看或微调 |
 | **`ZZZ_Toon_Maps`** | **游戏贴图拆包器**：三阶段分区排版，把游戏里红绿蓝黄杂糅在一起的 `_N` / `_M` / `_A` 数据贴图，自动翻译成插件能直接读懂的 `Normal`、`Metal`、`Spec Mask`、`Emission Mask` 等 10 个通用端口。 | 不用动，直接连给 `ZZZ_Toon_Core` |
 | **`ZZZ_Toon_Outline`** | **描边壳材质节点**：给加厚外翻的描边壳上色，按材质 ID 自动取 5 组描边色、深色表面收敛并在迎/背光侧动态调整亮度。 | 连到外层描边材质的输出即可 |
 
@@ -92,7 +92,7 @@
    - `Metal = 1` 时高光强度可超白（内置安全混合不会因高光过亮出现边缘黑斑），`Metal Diffuse Darken`（默认 `0.96`）压暗金属漫反射以保留反光对比，配合 `Chrome`（1.0）与 `Chrome Tint`（1.0）可让金色或冷金属自带环境球反光。
    - `Glossiness` × `Smooth`、`Spec Size`（`_HighlightShape`）与 `Spec Soft`（`_ShapeSoftness`）支持随材质贴图或 JSON 逐材质 ID 动态驱动；非皮肤区域可用 `Albedo Purify` 增强反照率色彩纯度。
 4. **调脸部独立光照、边缘光、自发光与眼睛染色**（`Face` / `Rim` / `Emission` 面板）
-   - **`Face Light Dir`**：可选独立面部主光向量，未连接时自动回退到 `Light Dir`；`Face Spec Mask` 与 `Face Spec Strength` 控制面部中心柔和微高光。
+   - **`Face Light Dir`**：可选独立面部主光向量，未连接时自动回退到 `Light Dir`；`Face Spec Mask` 与 `Face Spec Strength` 控制面部中心柔和微高光；对于没有 Face SDF 贴图的模型，将 **`Face Normal Mix`** 设为 `1.0` 即可启用 UV 无关的 3D 头部椭球平滑法线（混合权重 **`Face Ellipsoid Blend`** 默认 `0.88`）。
    - `Rim Strength` / `Rim Width`：材质自带的屏幕空间深度边缘光，宽度与深度阈值会随 `Model Scale` 等比例缩放。
    - `Nose Line`（`1` 开 `0` 关）：平视门槛 `Nose Front`（`0.92`）、俯视门槛 `Nose Down`（`0.62`），仰俯视角和距离都会正确触发。
    - **`Emission Color` / `Emission Strength`**：接入自发光通道（支持超白 HDR 输出给后期多级 Bloom）；`toon_surface.py` 支持将 `_EyeColorMap`（`Eye_E`）以乘法模式叠加到眼睛底色上。
