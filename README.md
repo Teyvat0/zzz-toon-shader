@@ -1,6 +1,6 @@
 # ZZZ_Toon（绝区零风格卡通着色器节点组）
 
-> **一句话介绍**：一套专门为 **Goo Engine 4.4** 编写的《绝区零》风格卡通着色器节点组。你可以直接把 `ZZZ_Toon_Core.blend` 里的节点组追加（Append）到任何材质中使用；配套自动化脚本请看 [Teyvat0/zzz-toon-plugin](https://github.com/Teyvat0/zzz-toon-plugin)。
+> **一句话介绍**：一套专门为 **Goo Engine 4.4** 编写的《绝区零》风格卡通着色器节点组。你可以直接把 `ZZZ_Toon_Core.blend` 里的节点组追加（Append）到任何材质中使用；内部结构、公式与重建规范详见 **[着色器完整实现流程（docs/IMPLEMENTATION.md）](docs/IMPLEMENTATION.md)**；配套自动化插件请看 [Teyvat0/zzz-toon-plugin](https://github.com/Teyvat0/zzz-toon-plugin)。
 
 ![ZZZ_Toon 渲染效果总览](docs/images/showcase_trio.jpg)
 
@@ -19,9 +19,9 @@
 
 | 节点组名称 | 作用 | 普通使用需不需要动里面 |
 |---|---|---|
-| **`ZZZ_Toon_Core`** | **核心渲染节点（v0.3.0）**：68 个输入 / 6 个输出（Surface / Shade / Specular / Rim / Face / MatCap / Grade / Emission 八组）。负责三段卡通阴影、脸部 SDF、鼻尖线、独立面部光与中心高光、非皮肤反照率提纯、发丝高光、金属 MatCap 反射、自发光、前刘海遮罩与 ACES 调色。 | 不用拆开改内部，只连外部插槽即可 |
-| **`ZZZ_Toon_Maps`** | **游戏贴图拆包器**：把游戏里红绿蓝黄杂糅在一起的 `_N` / `_M` / `_A` 数据贴图，自动翻译成插件能直接读懂的 `Normal`、`Metal`、`Spec Mask`、`Emission Mask` 等 10 个通用端口。 | 不用动，直接连给 `ZZZ_Toon_Core` |
-| **`ZZZ_Toon_Outline`** | **描边壳材质节点**：给加厚外翻的描边壳上色，按材质 ID 自动取 5 组描边色并在深色区域压暗。 | 连到外层描边材质的输出即可 |
+| **`ZZZ_Toon_Core`** | **核心渲染节点（v0.3.1）**：68 个输入 / 6 个输出（Surface / Shade / Specular / Rim / Face / MatCap / Grade / Emission 八组）。顶层按 **4 大彩色阶段、13 个清晰子节点组** 模块化封装，负责三段卡通阴影、脸部 SDF、鼻尖线、独立面部光与中心高光、非皮肤反照率提纯、发丝高光、金属 MatCap 反射、自发光、前刘海遮罩与 ACES 调色。 | 不用拆开改内部；双击任意阶段模块可清晰查看或微调 |
+| **`ZZZ_Toon_Maps`** | **游戏贴图拆包器**：三阶段分区排版，把游戏里红绿蓝黄杂糅在一起的 `_N` / `_M` / `_A` 数据贴图，自动翻译成插件能直接读懂的 `Normal`、`Metal`、`Spec Mask`、`Emission Mask` 等 10 个通用端口。 | 不用动，直接连给 `ZZZ_Toon_Core` |
+| **`ZZZ_Toon_Outline`** | **描边壳材质节点**：给加厚外翻的描边壳上色，按材质 ID 自动取 5 组描边色、深色表面收敛并在迎/背光侧动态调整亮度。 | 连到外层描边材质的输出即可 |
 
 ---
 
@@ -101,24 +101,25 @@
 
 ---
 
-## 五、从 Python 源码重新生成 `.blend` 与开源许可
+## 五、从 Python 源码重新生成 `.blend`、实现文档与开源许可
 
-本着色器全部节点完全由 `zzz_toon/` 下的纯 Python 脚本生成，不包含任何手工黑盒连线：
+本着色器全部节点完全由 `zzz_toon/` 下的纯 Python 脚本生成，不包含任何手工黑盒连线；完整的管线架构图、数学公式与自检流程请参阅 **[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md)**：
 
 ```bash
-# 在 Goo Engine 4.4 下重新导出压缩版 ZZZ_Toon_Core.blend（并自动运行节点拓扑自检）
+# 在 Goo Engine 4.4 下重新导出压缩版 ZZZ_Toon_Core.blend（自动执行递归拓扑与无重叠自检）
 blender --factory-startup -b --python export.py
 ```
 
 | 文件 | 用途 |
 |---|---|
+| `docs/IMPLEMENTATION.md` | 四阶段 13 子模块渲染管线流程图、数学公式与构建校验详解 |
 | `zzz_toon/toon_core.py` | `ZZZ_Toon_Core` 接口定义、面板分组与参数提示 |
-| `zzz_toon/toon_build.py` | `ZZZ_Toon_Core` 全部节点网络构建与分区布局 |
+| `zzz_toon/toon_build.py` | `ZZZ_Toon_Core` 四阶段 13 子模块构建与顶层管线组装 |
 | `zzz_toon/toon_maps.py` | `ZZZ_Toon_Maps` 贴图通道解包节点组 |
 | `zzz_toon/toon_outline.py` | `ZZZ_Toon_Outline` 描边材质与厚度常量 |
 | `zzz_toon/toon_surface.py` | 下游插件连接 `Core` / `Maps` / `MatCap` 的公共桥接模块 |
-| `zzz_toon/toon_lib.py` | 节点生成与框架分组工具 |
-| `export.py` | Goo 环境检查、全节点拓扑自检及压缩原子导出脚本 |
+| `zzz_toon/toon_lib.py` | 节点生成、局部入口隐藏与拓扑无重叠自动排版工具 |
+| `export.py` | Goo 环境检查、递归拓扑/无重叠自检及压缩原子导出脚本 |
 
 ### 双重开源许可说明
 
