@@ -6,7 +6,7 @@
 
 ![面部 SDF 与边缘光特写](docs/images/showcase_closeup.jpg)
 
-*以上均为 Goo Engine 4.4 使用 ZZZ_Toon 节点组直出效果（仓库不含角色模型与贴图）。*
+*以上均为 Blender 5.3 原生 NPR 管线使用 ZZZ_Toon 节点组直出效果（仓库不含角色模型与贴图）。Goo Engine 4.4 已不再维护，旧版见历史标签 `v0.4.1`。*
 
 > [!IMPORTANT]
 > **声明**：非官方同人工程，与米哈游（miHoYo / HoYoverse）无关。仓库中不含任何游戏贴图、角色模型或游戏数值资产。
