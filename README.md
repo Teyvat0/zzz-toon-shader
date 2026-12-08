@@ -113,6 +113,7 @@ blender --factory-startup -b --python export.py
 | 文件 | 用途 |
 |---|---|
 | `docs/IMPLEMENTATION.md` | 四阶段 13 子模块渲染管线流程图、数学公式与构建校验详解 |
+| `docs/ROADMAP.md` | 迁移至官方 Blender 5.3 原生 NPR 节点与丝袜/武器/特效接口的演进路线图 |
 | `zzz_toon/toon_core.py` | `ZZZ_Toon_Core` 接口定义、面板分组与参数提示 |
 | `zzz_toon/toon_build.py` | `ZZZ_Toon_Core` 四阶段 13 子模块构建与顶层管线组装 |
 | `zzz_toon/toon_maps.py` | `ZZZ_Toon_Maps` 贴图通道解包节点组 |
