@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
-"""ZZZ-style toon core node group interface for Goo Engine 4.4 (own design).
+"""ZZZ-style toon core node group interface for Blender 5.3 native NPR (own design).
 
 Run inside Blender: defines sockets for node group 'ZZZ_Toon_Core'.
-Light model: scalar N.L from Goo ShaderInfo (any light/shadow works),
+Light model: scalar N.L from LightAccumulation / LightInfo (any light/shadow works),
 3-band toon, optional face SDF, toon spec, screen-space rim, tone curve.
 """
 import bpy

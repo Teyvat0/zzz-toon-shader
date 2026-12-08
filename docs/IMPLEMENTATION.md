@@ -2,6 +2,8 @@
 
 本文档说明 `ZZZ_Toon`（面向 **官方普通分支 Blender 5.3 原生 NPR** 的《绝区零》风格卡通着色器节点库）的完整数据流、四阶段模块化拆分、关键数学公式，以及通过纯 Python 脚本重建与自检 `.blend` 的工程流程。
 
+> **文档口径**：本文主体（四阶段拆解、13 个子组逐条公式、`_ZZZ_01`~`_ZZZ_13` 命名）描述的是 **v0.4.x（Goo Engine 4.4）** 实现；`v0.5.0` 已迁移到 Blender 5.3 原生 NPR，子组名为 `_ZZZ53_01_Entry` ~ `_ZZZ53_13_OutputAOV`，节点公式与端口以源码 `zzz_toon/toon_build.py` 及 `.blend` 实际结构为准，逐条重写待补。
+
 ---
 
 ## 一、整体架构与渲染管线流程图
@@ -168,23 +170,23 @@ flowchart LR
 | 文件 | 职责 |
 |---|---|
 | `zzz_toon/toon_lib.py` | 节点构造封装 `G`、零偏移彩色 `NodeFrame`、局部 `sub_input`（自动隐藏未连线端口）、以及基于 Kahn 拓扑排序与分 Stage 无重叠网格的 `layout_group()` 自动排版器 |
-| `zzz_toon/toon_core.py` | 定义 `ZZZ_Toon_Core` 对外 70 输入 / 6 输出接口契约与 8 个面板分组 |
-| `zzz_toon/toon_build.py` | 构建 13 个内部子模块（`_ZZZ_01_Entry` ~ `_ZZZ_13_OutputAOV`）并组装四阶段顶层管道 |
+| `zzz_toon/toon_core.py` | 定义 `ZZZ_Toon_Core` 对外 75 输入 / 6 输出接口契约与 9 个面板分组（含 `Stocking` / `Additive Mode`） |
+| `zzz_toon/toon_build.py` | 构建 13 个内部子模块（`_ZZZ53_01_Entry` ~ `_ZZZ53_13_OutputAOV`）并组装四阶段顶层管道 |
 | `zzz_toon/toon_maps.py` | 构建 `ZZZ_Toon_Maps`（三阶段 Frame 排版） |
 | `zzz_toon/toon_outline.py` | 构建 `ZZZ_Toon_Outline`（三阶段 Frame 排版） |
 | `zzz_toon/toon_surface.py` | 下游插件连接 `Core` / `Maps` / `MatCap` / `Emission` 的桥接层 |
-| `export.py` | 检查 Goo 节点环境、执行递归拓扑自检与无重叠排版检查，原子压缩导出 `ZZZ_Toon_Core.blend` |
+| `export.py` | 校验 Blender 5.3 原生 NPR 节点类型、执行递归拓扑自检与无重叠排版检查，原子压缩导出 `ZZZ_Toon_Core.blend` |
 
 ### 5.2 重建与校验命令
 
-在 **Goo Engine 4.4** 命令行中执行：
+在 **Blender 5.3**（官方普通分支）命令行中执行：
 
 ```bash
 blender --factory-startup -b --python export.py
 ```
 
 `export.py` 会自动完成以下全部检查，任意一项失败立即报错中断：
-1. **Goo 运行时检查**：确认 `ShaderNodeShaderInfo` 与 `ShaderNodeScreenspaceInfo` 存在；
+1. **5.3 原生节点检查**：`toon_build.ensure_npr53_nodes()` 校验 `NPR53_REQUIRED_NODES`（含 `ShaderNodeLightAccumulation` 等）齐备，缺类型直接报错；
 2. **递归拓扑自检（`_verify_group`）**：覆盖 3 个顶层组与全部 13 个子组（共 16 个节点树），保证零 `NodeUndefined`、零未连接输出端口、零不可达死节点；
 3. **递归无重叠检查（`_verify_no_overlap`）**：基于确定性节点宽高估算，验证每个节点树内任意两个节点包围盒均不相交，且各阶段 `NodeFrame` 彼此隔离不互踩；
 4. **压缩原子导出**：以 `compress=True` 写出临时文件并原子替换 `ZZZ_Toon_Core.blend`。

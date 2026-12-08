@@ -19,7 +19,7 @@
 
 | 节点组名称 | 作用 | 普通使用需不需要动里面 |
 |---|---|---|
-| **`ZZZ_Toon_Core`** | **核心渲染节点（v0.5.0）**：75 个输入 / 6 个输出（Surface / Shade / Specular / Rim / Face / MatCap / Grade / Emission / Stocking 九组）。顶层按 **4 大彩色阶段、13 个清晰子节点组** 模块化封装，采用 Blender 5.3 原生「基底层 + `LightAccumulation` 逐灯增量」双路架构，新增丝袜菲涅尔透肉模型（`Stocking`）与粒子/特效加色模式（`Additive Mode`）。 | 不用拆开改内部；双击任意阶段模块可清晰查看或微调 |
+| **`ZZZ_Toon_Core`** | **核心渲染节点（v0.5.0）**：75 个输入 / 6 个输出（输入按 `Surface` / `Shade` / `Specular` / `Rim` / `Face` / `MatCap` / `Grade` / `Emission` / `Stocking` 九个面板分组，输出为 `Shader` / `Color` / `Avatar` / `AOV Normal` / `AOV Rim` / `Hair Front`）。顶层按 **4 大彩色阶段、13 个清晰子节点组** 模块化封装，采用 Blender 5.3 原生「基底层 + `LightAccumulation` 逐灯增量」双路架构，新增丝袜菲涅尔透肉模型（`Stocking`）与粒子/特效加色模式（`Additive Mode`）。 | 不用拆开改内部；双击任意阶段模块可清晰查看或微调 |
 | **`ZZZ_Toon_Maps`** | **游戏贴图拆包器**：三阶段分区排版，把游戏里红绿蓝黄杂糅在一起的 `_N` / `_M` / `_A` 数据贴图，自动翻译成插件能直接读懂的 `Normal`、`Metal`、`Spec Mask`、`Emission Mask` 等 10 个通用端口。 | 不用动，直接连给 `ZZZ_Toon_Core` |
 | **`ZZZ_Toon_Outline`** | **描边壳材质节点**：给加厚外翻的描边壳上色，按材质 ID 自动取 5 组描边色、深色表面收敛并在迎/背光侧动态调整亮度。 | 连到外层描边材质的输出即可 |
 
@@ -120,7 +120,7 @@ blender --factory-startup -b --python export.py
 | `zzz_toon/toon_outline.py` | `ZZZ_Toon_Outline` 描边材质与厚度常量 |
 | `zzz_toon/toon_surface.py` | 下游插件连接 `Core` / `Maps` / `MatCap` 的公共桥接模块 |
 | `zzz_toon/toon_lib.py` | 节点生成、局部入口隐藏与拓扑无重叠自动排版工具 |
-| `export.py` | Goo 环境检查、递归拓扑/无重叠自检及压缩原子导出脚本 |
+| `export.py` | 校验 Blender 5.3 原生 NPR 节点类型、递归拓扑/无重叠自检及压缩原子导出脚本 |
 
 ### 双重开源许可说明
 
