@@ -10,13 +10,13 @@
 
 | 节点组 | 输入 / 输出 | 职责 |
 | --- | --- | --- |
-| `ZZZ_Toon_Core` | 75 / 6 | 完整着色管线：输入归一化 → 反照率准备 → 光照与色带 → 高光 / 边缘光 / MatCap → 调色与输出 |
+| `ZZZ_Toon_Core` | 77 / 6 | 完整着色管线：输入归一化 → 反照率准备 → 光照与色带 → 高光 / 边缘光 / MatCap → 调色与输出 |
 | `ZZZ_Toon_Maps` | 4 / 10 | 把游戏数据贴图（LightTex / OtherData / OtherData2）解包成浮点与向量 |
 | `ZZZ_Toon_Outline` | 8 / 1 | 描边壳颜色：按材质 ID 取 5 槽调色板，加暗部钳制与受光动态因子 |
 
 `ZZZ_Toon_Core` 的 6 个输出：`Shader`（材质输出）、`Color`（预览色）、`Avatar`、`AOV Normal`、`AOV Rim`、`Hair Front`（后四个供合成器做角色掩码、法线、边缘光与双层眼透）。
 
-75 个输入按 9 个面板分组：`Surface` 10、`Shade` 14、`Specular` 13、`Rim` 4、`Face` 21、`MatCap` 3、`Grade` 4、`Emission` 2、`Stocking` 4。
+77 个输入按 9 个面板分组：`Surface` 10、`Shade` 16、`Specular` 13、`Rim` 4、`Face` 21、`MatCap` 3、`Grade` 4、`Emission` 2、`Stocking` 4。
 
 ### 1.2 双路合成：基底层 + 逐灯增量
 
@@ -89,9 +89,9 @@ flowchart TD
 | --- | --- | --- | --- |
 | 01 | `_ZZZ53_01_Entry` | 6 → 8 | 归一化与域判别 |
 | 02 | `_ZZZ53_02_AlbedoPrep` | 16 → 1 | 鼻尖线 / 提纯 / 丝袜三段 |
-| 03 | `_ZZZ53_03_ContactShadow` | 1 → 1 | 当前恒为 0（占位） |
+| 03 | `_ZZZ53_03_ContactShadow` | 2 → 1 | 近场 AO 接触阴影 |
 | 04 | `_ZZZ53_04_NormalBlend` | 2 → 2 | 贴图法线与几何法线混合 |
-| 05 | `_ZZZ53_05_BodyLighting` | 9 → 5 | 逐灯 + 静态两套 T |
+| 05 | `_ZZZ53_05_BodyLighting` | 10 → 5 | 逐灯 + 静态两套 T |
 | 06 | `_ZZZ53_06_FaceSDF` | 21 → 3 | 贴图 SDF 与 3D 椭球兜底 |
 | 07 | `_ZZZ53_07_ShadePalette` | 5 → 3 | 浅影 / 深影 / 亮部溢色 |
 | 08 | `_ZZZ53_08_ToonBands` | 12 → 2 | 三段色带 + 终结线 |
@@ -110,14 +110,14 @@ flowchart TD
 2. **非皮肤提纯**：`L = Base Color · (0.2126, 0.7152, 0.0722)`，`γ = 1.4375 + 0.2875 · L`；权重 `Albedo Purify × (1 − Skin Mask) × Not Eye`。
 3. **丝袜菲涅尔透肉**：`|N·V|` 取绝对值，`sheer = |N·V| ^ Stocking Power`；`bleed = clamp((1 − Stocking Density) · sheer)`；布面 `edge = 0.65 + 0.35 · sheer`，`fabric = 反照率 × edge`；皮肤底色 `skin = Stocking Skin Color × (0.85 + 0.15 · sheer)`；`sheen = (1 − |N·V|)³ × 0.12 × (1 − 0.4 · Stocking Density)`；先按 `bleed` 混合布面/皮肤，再按 `Stocking Amount × Not Eye` 与提纯结果混合。
 
-**03 ContactShadow**（1 → 1）：当前输出恒为 `0.0`（`Model Scale × 0.0`，源码标注 `Clean NPR Contact`）。v0.4 的 Goo 版用屏幕深度差，5.3 版尚未接入 AO 节点，属占位实现，后果见第六节。
+**03 ContactShadow**（2 → 1）：`ShaderNodeAmbientOcclusion`（`only_local`，8 samples）的近场遮蔽，距离 `0.02 × Model Scale` 米，`Contact Shadow = clamp(1 − AO) × Contact Strength`。`Contact Strength = 0` 即回到「无接触阴影」的旧行为。脸部色带的 `s2 = max(s2_raw, 1 − Contact Shadow)` 依赖它，所以强度为 0 时脸部只剩「亮 / 浅影」两段。
 
 **04 NormalBlend**（2 → 2）：`has = |Normal| > 0.5`，`nb = has × Normal Blend`，`N = normalize(mix(几何法线, 贴图法线, nb))`，同时输出 `Has Normal` 供后续门控。
 
 ### 阶段 2 · 逐灯评估、面部 SDF 与三段色带
 
 **05 BodyLighting**（9 → 5）：两套互相独立的 T。
-- 逐灯支路：`LightEvaluation(mode=DIFFUSE)` + `ShadowRaycast(Softness = 2.0)` + `LightInfo`；`hl = 0.5 · (N·L) + 0.5`；`lit = ShadowRaycast.Red × (1 − Contact Shadow)`；`T Body = hl × mix(1, lit, Receive Shadow) + Shade Bias`，眼睛域强制 `2.0`；`Light Tint = LightInfo.Color × clamp(LightEvaluation.Mask, 0, 1)`。
+- 逐灯支路：`LightEvaluation(mode=DIFFUSE)` + `ShadowRaycast`（`Softness` 由输入 `Shadow Softness` 驱动，默认 2.0）+ `LightInfo`；`hl = 0.5 · (N·L) + 0.5`；`lit = ShadowRaycast.Red × (1 − Contact Shadow)`；`T Body = hl × mix(1, lit, Receive Shadow) + Shade Bias`，眼睛域强制 `2.0`；`Light Tint = LightInfo.Color × clamp(LightEvaluation.Mask, 0, 1)`。
 - 静态支路（不碰逐灯节点）：`hl_map = 0.5 · (N_map·L) + 0.5`，`hl_mesh` 同理但用几何法线；`dd = clamp((hl_mesh − hl_map) × 6) × Has Normal × Detail Dark`，`γ = 1 + 1.5 · dd` 用于压暗贴图法线里的细微凹陷；`T Preview = hl_map × mix(1, 1 − Contact Shadow, Receive Shadow) + Shade Bias`；`T Base = (1 − Receive Shadow) + Shade Bias`，即无光基底层从纯暗部起步（Receive Shadow = 0 时保留常量亮部）。
 
 **06 FaceSDF**（21 → 3）：
@@ -172,7 +172,7 @@ flowchart TD
 
 | 模块 | 职责 |
 | --- | --- |
-| `zzz_toon/toon_core.py` | 定义 `ZZZ_Toon_Core` 对外 75 输入 / 6 输出接口契约与 9 个面板分组 |
+| `zzz_toon/toon_core.py` | 定义 `ZZZ_Toon_Core` 对外 77 输入 / 6 输出接口契约与 9 个面板分组 |
 | `zzz_toon/toon_build.py` | 构建 13 个子组（`_ZZZ53_01_Entry` ~ `_ZZZ53_13_OutputAOV`）、4 阶段顶层装配与 `LightAccumulation` 增量相加；`NPR53_REQUIRED_NODES` 列出必需的原生节点类型 |
 | `zzz_toon/toon_maps.py` | 构建 `ZZZ_Toon_Maps`（贴图通道解包） |
 | `zzz_toon/toon_outline.py` | 构建 `ZZZ_Toon_Outline` 颜色着色与几何常量 |
@@ -200,9 +200,9 @@ blender --factory-startup -b --python export.py
 
 以下都是当前源码的真实行为，不是文档遗漏：
 
-1. **接触阴影恒为 0**：`_ZZZ53_03_ContactShadow` 输出 `Model Scale × 0.0`，AO 尚未接入。连带后果是脸部 `s2 = max(s2_raw, 1 − 0)` 恒为 1——脸部只有「亮 / 浅影」两段，没有深影段，`AOV Rim` 也不受遮挡影响。
-2. **`ShadowRaycast` 的 `Softness` 写死 2.0**，没有暴露成输入；投影权重直接取 `ShadowRaycast.Red`，没有额外软化曲线。
-3. **镀铬黄金加深是硬编码常量**（`Hue 0.49 / Saturation 1.45 / Value 0.87`），不随材质或灯光变化。
+1. **接触阴影是近场 AO**：`only_local` 的 `ShaderNodeAmbientOcclusion`，只反映自遮挡，不包含舞台/地面遮挡；需要地面接触影时用合成器那一路。
+2. **`ShadowRaycast` 的投影权重直接取 `ShadowRaycast.Red`**，没有额外软化曲线；软化半径由 `Shadow Softness` 输入控制。
+3. **镀铬黄金加深是固定常量**（`Hue 0.49 / Saturation 1.45 / Value 0.87`），不随材质或灯光变化。
 4. **边缘光是视角菲涅尔**（`1 − |N·V|`），不是屏幕深度差；屏幕空间那一路在插件合成器（`ZZZ_ScreenSpaceRim`）里，两者互补。
 5. **描边壳几何由插件侧生成**，本仓库只提供颜色着色与几何常量，单独 append 三个节点组不会自动长出描边。
 6. **眼睛域绕过 ACES** 是刻意设计（保留清澈瞳色），不是调色链漏接。
