@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: MIT
-"""ZZZ_Toon: code-built toon shader node groups for Goo Engine 4.4.
+"""ZZZ_Toon: code-built toon shader node groups for Blender 5.3 native NPR.
 
 Python source code is MIT licensed; exported .blend node assets are CC BY 4.0.
 """
 
-__version__ = '0.4.1'
+__version__ = '0.5.0'
 
 
 def build_all(owner='zzz_toon', reuse_existing=True):

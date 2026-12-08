@@ -37,19 +37,19 @@ flowchart LR
 
 ### 配套脚本与构建器适配
 
-- [ ] 移除 `toon_build.py` 中的 `ensure_goo_nodes()` 硬性检查，替换为 Blender 5.3 原生 NPR 节点存在性校验。
-- [ ] 更新 `toon_lib.py` 中的节点尺寸估算表（覆盖新增 5.3 原生节点类型），保证无重叠自动排版继续成立。
-- [ ] 升级 `export.py` 在官方 Blender 5.3 下运行 `_verify_group`（零未定义/零死节点）与 `_verify_no_overlap`（零重叠），并重新导出压缩版 `ZZZ_Toon_Core.blend`。
-- [ ] 适配 `toon_surface.py` 对 `Material.surface_render_method`（替代旧 `blend_method`）的设置规范。
+- [x] 移除 `toon_build.py` 中的 `ensure_goo_nodes()` 硬性检查，替换为 Blender 5.3 原生 NPR 节点存在性校验。
+- [x] 更新 `toon_lib.py` 中的节点尺寸估算表（覆盖新增 5.3 原生节点类型），保证无重叠自动排版继续成立。
+- [x] 升级 `export.py` 在官方 Blender 5.3 下运行 `_verify_group`（零未定义/零死节点）与 `_verify_no_overlap`（零重叠），并重新导出压缩版 `ZZZ_Toon_Core.blend`。
+- [x] 适配 `toon_surface.py` 对 `Material.surface_render_method`（替代旧 `blend_method`）的设置规范。
 
 ---
 
 ## 三、v0.5.0 材质与多人渲染接口扩展
 
 ### 1. 丝袜、武器与粒子/特效校准接口
-- [ ] **丝袜（Stocking）**：在 `ZZZ_Toon_Core` 增加丝袜参数组/控制端口（视角菲涅尔透肉系数、织物密度、皮肤底色透出与丝袜高光粗糙度），替代当前仅靠 `Eff_MatCap_Socks` 近似的做法。
-- [ ] **武器（Weapon）**：强化高对比金属、各向异性/锐利高光与能量纹路自发光通道，适配独立道具与角色手持武器。
-- [ ] **粒子与特效（FX）**：增加面向加色/半透明混合的能量特效输出路径，与 Blender 5.3 线性 HDR MultiBloom 协同，避免暗部发灰或过曝钳位。
+- [x] **丝袜（Stocking）**：在 `ZZZ_Toon_Core` 增加丝袜参数组/控制端口（视角菲涅尔透肉系数、织物密度、皮肤底色透出与丝袜高光粗糙度），替代当前仅靠 `Eff_MatCap_Socks` 近似的做法。
+- [x] **武器（Weapon）**：强化高对比金属、各向异性/锐利高光与能量纹路自发光通道，适配独立道具与角色手持武器。
+- [x] **粒子与特效（FX）**：增加面向加色/半透明混合的能量特效输出路径，与 Blender 5.3 线性 HDR MultiBloom 协同，避免暗部发灰或过曝钳位。
 
 ### 2. 多人同场渲染兼容要求
 - 保持 `ZZZ_Toon_Core`、`ZZZ_Toon_Maps`、`ZZZ_Toon_Outline` **无全局单例状态**：所有光源方向（`LightDirectionWS` / `FaceLightDirectionWS`）与头部坐标系（`HeadCenter` / `HeadForward` / `HeadRight`）继续完全由几何点属性按角色物体独立喂入，使同场景多角色可安全共享同一套节点组实例。
@@ -58,7 +58,7 @@ flowchart LR
 
 ## 四、验收标准（Checklist）
 
-- [ ] `ZZZ_Toon_Core.blend` 在官方普通分支 **Blender 5.3** 下直接追加（Append）可用，零 `NodeUndefined` 节点。
-- [ ] `blender --factory-startup -b --python export.py` 通过递归拓扑校验与零重叠排版校验。
+- [x] `ZZZ_Toon_Core.blend` 在官方普通分支 **Blender 5.3** 下直接追加（Append）可用，零 `NodeUndefined` 节点。
+- [x] `blender --factory-startup -b --python export.py` 通过递归拓扑校验与零重叠排版校验。
 - [ ] 与 `v0.4.1`（Goo 4.4）在基准测试角色上的卡通明暗、面部 SDF/3D 椭球、鼻尖线、金属 MatCap 与边缘光视觉一致，且丝袜/武器/特效表现显著提升。
 - [ ] 同步更新 `docs/IMPLEMENTATION.md`（四阶段节点流图与 5.3 节点公式说明）及双许可文件检查。

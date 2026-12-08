@@ -8,7 +8,7 @@ import bpy
 from .toon_lib import G
 from . import toon_build, toon_maps
 
-VERSION = '9'
+VERSION = '10'
 CORE_NODE, MAPS_NODE = 'ZZZ_Toon', 'ZZZ_Toon_Maps'
 BASE_TINT, ALPHA_MUL = 'ZZZ_BaseTint', 'ZZZ_AlphaMul'   # nodes game_bridge rewires for live morphs
 HAIR_SPEC, HAIR_SATURATION = 0.08, 1.15
@@ -209,7 +209,7 @@ def _face(g, core, p, tex, x, y):
     core.inputs['Terminator Glow'].default_value = FACE_TERMINATOR
 
 
-def wire(tree, core, maps, role, tex, p, color, alpha, caps, transparent=False):
+def wire(tree, core, maps, role, tex, p, color, alpha, caps, transparent=False, additive=False):
     """tex: image nodes by purpose (main/light/data/data2, None when absent); p: parameters;
     color: linear RGBA; alpha: float; caps: see wire_caps. Domain must already be set on core.
     transparent: glass/sheer slots (e.g. spectacle lenses) take their opacity from the
@@ -287,5 +287,29 @@ def wire(tree, core, maps, role, tex, p, color, alpha, caps, transparent=False):
     if role == 'hair' and dom == 3:
         core.inputs['Hair Spec'].default_value = HAIR_SPEC
         core.inputs['Saturation'].default_value = HAIR_SATURATION
+    if role == 'stocking' and dom == 3:
+        if 'Stocking Amount' in core.inputs:
+            core.inputs['Stocking Amount'].default_value = 0.85
+            core.inputs['Stocking Density'].default_value = 0.62
+            core.inputs['Stocking Power'].default_value = 2.2
+    elif role == 'weapon' and dom == 3:
+        core.inputs['Chrome'].default_value = 1.15
+        core.inputs['Metal Diffuse Darken'].default_value = 0.94
+        if not tex.get('data'):
+            core.inputs['Metal'].default_value = 0.85
+            core.inputs['Spec Mask'].default_value = 0.85
+            core.inputs['Glossiness'].default_value = 0.80
+            core.inputs['Spec Soft'].default_value = 0.06
+    elif role == 'fx':
+        if tex.get('main') and not am.inputs[1].is_linked:
+            g.L(tex['main'].outputs['Alpha'], am.inputs[1])
+        if 'Additive Mode' in core.inputs:
+            core.inputs['Additive Mode'].default_value = 1.0 if additive else 0.0
+        core.inputs['Rim Strength'].default_value = 0.0
+        core.inputs['Rim AOV Strength'].default_value = 0.0
+        core.inputs['Tone Curve'].default_value = 0.0
+        if float(p.get('Emission', 0.0)) <= 0.5:
+            g.L(tint.outputs[0], core.inputs['Emission Color'])
+            core.inputs['Emission Strength'].default_value = 1.35 if additive else 0.85
     if dom == 3:
         wire_caps(tree, core, maps, caps)

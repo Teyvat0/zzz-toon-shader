@@ -1,6 +1,6 @@
-# ZZZ_Toon 着色器完整实现流程（v0.4.0）
+# ZZZ_Toon 着色器完整实现流程（v0.5.0 · Blender 5.3 原生 NPR）
 
-本文档说明 `ZZZ_Toon`（面向 **Goo Engine 4.4** 的《绝区零》风格卡通着色器节点库）的完整数据流、四阶段模块化拆分、关键数学公式，以及通过纯 Python 脚本重建与自检 `.blend` 的工程流程。
+本文档说明 `ZZZ_Toon`（面向 **官方普通分支 Blender 5.3 原生 NPR** 的《绝区零》风格卡通着色器节点库）的完整数据流、四阶段模块化拆分、关键数学公式，以及通过纯 Python 脚本重建与自检 `.blend` 的工程流程。
 
 ---
 
@@ -24,19 +24,19 @@ flowchart LR
         direction LR
         subgraph S1["01 · Entry & Surface Prep"]
             N01["_ZZZ_01_Entry\n方向归一化与域判别"]
-            N02["_ZZZ_02_AlbedoPrep\n鼻尖线与反照率提纯"]
-            N03["_ZZZ_03_ContactShadow\n屏幕空间接触阴影"]
-            N04["_ZZZ_04_NormalBlend\n切线/几何法线混合"]
+            N02["_ZZZ53_02_AlbedoPrep\n鼻尖线 · 提纯 · 丝袜透肉"]
+            N03["_ZZZ53_03_ContactShadow\n近距离 AO 接触阴影"]
+            N04["_ZZZ53_04_NormalBlend\n切线/几何法线混合"]
             N01 --> N02
             N01 --> N03
         end
 
-        subgraph S2["02 · Lighting & Toon Bands"]
-            N05["_ZZZ_05_BodyLighting\nShaderInfo + 细节点暗"]
-            N06["_ZZZ_06_FaceSDF\n对称 SDF + 鼻侧锐化"]
-            N07["_ZZZ_07_ShadePalette\n距离保色相阴影色板"]
-            N08A["_ZZZ_08_ToonBands\n(Body 实例)"]
-            N08B["_ZZZ_08_ToonBands\n(Face 实例)"]
+        subgraph S2["02 · 5.3 Per-Light & Toon Bands"]
+            N05["_ZZZ53_05_BodyLighting\nLightEvaluation + ShadowRaycast"]
+            N06["_ZZZ53_06_FaceSDF\n对称 SDF + 3D 椭球兜底"]
+            N07["_ZZZ53_07_ShadePalette\n距离保色相阴影色板"]
+            N08A["_ZZZ53_08_ToonBands\n(Per-Light / Base / Preview / Face)"]
+            N08B["_ZZZ53_08_ToonBands\n(Face 实例)"]
             MIX["Mix Body / Face\nLit & S2"]
             N05 --> N08A
             N06 --> N08B
@@ -46,16 +46,16 @@ flowchart LR
             N08B --> MIX
         end
 
-        subgraph S3["03 · Specular, Rim & Reflection"]
-            N09["_ZZZ_09_Specular\n光泽 / 发丝球面 / 脸部高光"]
-            N10["_ZZZ_10_ScreenRim\n屏幕深度轮廓光 + 安全 Screen"]
-            N11["_ZZZ_11_MatCapChrome\n3 模式 MatCap + 黄金镀铬"]
+        subgraph S3["03 · Specular, Fresnel Rim & Reflection"]
+            N09["_ZZZ53_09_Specular\nBody Spec + Face Spec 双路"]
+            N10["_ZZZ53_10_FresnelRim\n视角菲涅尔剪影 Rim"]
+            N11["_ZZZ53_11_MatCapChrome\n3 模式 MatCap + 黄金镀铬"]
             N09 --> N10 --> N11
         end
 
-        subgraph S4["04 · Grade, Emission & Output"]
-            N12["_ZZZ_12_GradeEmission\nACES + 皮肤/眼睛饱和度 + 自发光"]
-            N13["_ZZZ_13_OutputAOV\nBSDF 混合 + 4 路 AOV"]
+        subgraph S4["04 · Grade, Emission & LightAccumulation"]
+            N12["_ZZZ53_12_GradeEmission\nACES + 饱和度 + 自发光"]
+            N13["_ZZZ53_13_OutputAOV\nBase + LightAccumulation + Additive FX + AOV"]
             N12 --> N13
         end
 

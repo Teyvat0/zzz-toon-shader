@@ -1,6 +1,6 @@
 # ZZZ_Toon（绝区零风格卡通着色器节点组）
 
-> **一句话介绍**：一套专门为 **Goo Engine 4.4** 编写的《绝区零》风格卡通着色器节点组。你可以直接把 `ZZZ_Toon_Core.blend` 里的节点组追加（Append）到任何材质中使用；内部结构、公式与重建规范详见 **[着色器完整实现流程（docs/IMPLEMENTATION.md）](docs/IMPLEMENTATION.md)**；配套自动化插件请看 [Teyvat0/zzz-toon-plugin](https://github.com/Teyvat0/zzz-toon-plugin)。
+> **一句话介绍**：一套为 **Blender 5.3 原生 NPR 管线**编写的《绝区零》风格卡通着色器节点组（`v0.5.0`）。你可以直接把 `ZZZ_Toon_Core.blend` 里的节点组追加（Append）到任何材质中使用；内部结构、公式与重建规范详见 **[着色器完整实现流程（docs/IMPLEMENTATION.md）](docs/IMPLEMENTATION.md)**；配套自动化插件请看 [Teyvat0/zzz-toon-plugin](https://github.com/Teyvat0/zzz-toon-plugin)。
 
 ![ZZZ_Toon 渲染效果总览](docs/images/showcase_trio.jpg)
 
@@ -19,7 +19,7 @@
 
 | 节点组名称 | 作用 | 普通使用需不需要动里面 |
 |---|---|---|
-| **`ZZZ_Toon_Core`** | **核心渲染节点（v0.4.1）**：70 个输入 / 6 个输出（Surface / Shade / Specular / Rim / Face / MatCap / Grade / Emission 八组）。顶层按 **4 大彩色阶段、13 个清晰子节点组** 模块化封装，负责三段卡通阴影、UV 对称脸部 SDF 与无 SDF 3D 头部椭球兜底光照、鼻尖线、独立面部光与中心高光、非皮肤反照率提纯、发丝高光、金属 MatCap 反射、无 MatCap 金属压暗自适应、自发光、前刘海遮罩与 ACES 调色。 | 不用拆开改内部；双击任意阶段模块可清晰查看或微调 |
+| **`ZZZ_Toon_Core`** | **核心渲染节点（v0.5.0）**：75 个输入 / 6 个输出（Surface / Shade / Specular / Rim / Face / MatCap / Grade / Emission / Stocking 九组）。顶层按 **4 大彩色阶段、13 个清晰子节点组** 模块化封装，采用 Blender 5.3 原生「基底层 + `LightAccumulation` 逐灯增量」双路架构，新增丝袜菲涅尔透肉模型（`Stocking`）与粒子/特效加色模式（`Additive Mode`）。 | 不用拆开改内部；双击任意阶段模块可清晰查看或微调 |
 | **`ZZZ_Toon_Maps`** | **游戏贴图拆包器**：三阶段分区排版，把游戏里红绿蓝黄杂糅在一起的 `_N` / `_M` / `_A` 数据贴图，自动翻译成插件能直接读懂的 `Normal`、`Metal`、`Spec Mask`、`Emission Mask` 等 10 个通用端口。 | 不用动，直接连给 `ZZZ_Toon_Core` |
 | **`ZZZ_Toon_Outline`** | **描边壳材质节点**：给加厚外翻的描边壳上色，按材质 ID 自动取 5 组描边色、深色表面收敛并在迎/背光侧动态调整亮度。 | 连到外层描边材质的输出即可 |
 
@@ -28,7 +28,7 @@
 ## 二、4 步快速接入任何模型材质
 
 ### 第 1 步：准备环境与追加节点
-1. 请务必使用 **Goo Engine 4.4**（依赖 `ShaderInfo` 与 `ScreenspaceInfo` 节点，普通官方 Blender 缺失这两个节点会报错无法运行）。
+1. 请使用 **Blender 5.3+**（`ZZZ_Toon v0.5.0` 基于 Blender 5.3 原生 EEVEE NPR 节点 `LightEvaluation` / `ShadowRaycast` / `LightInfo` / `LightAccumulation` 构建；Goo Engine 4.4 冻结版本见 `v0.4.1` 历史标签）。
 2. 在菜单栏点击 **文件 → 追加 (Append)**，选中 `ZZZ_Toon_Core.blend` → `NodeTree`，把上述 3 个节点组追加进你的工程。
 
 ### 第 2 步：正确设置贴图色彩空间（最容易踩坑！）
@@ -47,7 +47,7 @@
 | `_MatCapTex`（环境球反光贴图） | UV 输入接 `ZZZ_Toon_Maps.MatCap UV`，颜色连 `ZZZ_Toon_Core.MatCap` | **`sRGB`** |
 
 ### 第 3 步：设置材质域和必填向量
-1. 将材质属性中的 **混合模式（Blend Method）** 设为 **`OPAQUE`、`HASHED` 或 `CLIP`**（不要用 `BLEND` 半透明混合，否则屏幕空间接触阴影和边缘光会穿帮到背景上）。
+1. 将材质属性中的 **渲染方法（Surface Render Method）** 设为 **`DITHERED`**（或 `BLENDED`，仅粒子/FX 等半透明叠层使用；避免普通身体材质误用 `BLENDED` 导致排序穿帮）。
 2. **`Domain`（着色域）必填**：
    - `1` = 脸部（走 SDF 光照和鼻尖线，自动按 `Face Mask` 在脖子和下颌过渡回身体光照）
    - `2` = 眼睛 / 眉毛 / 牙齿（保持原图纯净色，不受色调曲线压偏）
@@ -106,7 +106,7 @@
 本着色器全部节点完全由 `zzz_toon/` 下的纯 Python 脚本生成，不包含任何手工黑盒连线；完整的管线架构图、数学公式与自检流程请参阅 **[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md)**：
 
 ```bash
-# 在 Goo Engine 4.4 下重新导出压缩版 ZZZ_Toon_Core.blend（自动执行递归拓扑与无重叠自检）
+# 在 Blender 5.3 下重新导出压缩版 ZZZ_Toon_Core.blend（自动执行递归拓扑与无重叠自检）
 blender --factory-startup -b --python export.py
 ```
 

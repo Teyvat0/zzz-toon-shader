@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Small helpers for building cleanly structured node groups by script (Goo Engine 4.4)."""
+"""Small helpers for building cleanly structured node groups by script (Blender 5.3 native NPR)."""
 import bpy
 
 # Deterministic node size heuristics (headless Blender reports dimensions == (0, 0)).
@@ -10,8 +10,12 @@ _TALL_NODES = {
     'ShaderNodeBsdfGlossy',
     'ShaderNodeHueSaturation',
     'ShaderNodeValToRGB',
-    'ShaderNodeShaderInfo',
-    'ShaderNodeScreenspaceInfo',
+    'ShaderNodeLightEvaluation',
+    'ShaderNodeLightInfo',
+    'ShaderNodeShadowRaycast',
+    'ShaderNodeLightAccumulation',
+    'ShaderNodeAmbientOcclusion',
+    'ShaderNodeLayerWeight',
     'ShaderNodeNormalMap',
     'ShaderNodeVectorTransform',
 }

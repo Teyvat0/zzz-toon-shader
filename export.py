@@ -108,7 +108,7 @@ def _verify_no_overlap(ng, visited_groups=None):
 
 
 def main():
-    toon_build.ensure_goo_nodes()
+    toon_build.ensure_npr53_nodes()
     core = toon_build.build(reuse_existing=True)
     maps = toon_maps.build(reuse_existing=True)
     outline = toon_outline.shader_group('zzz_toon')
