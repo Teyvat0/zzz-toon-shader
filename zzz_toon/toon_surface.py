@@ -8,7 +8,7 @@ import bpy
 from .toon_lib import G
 from . import toon_build, toon_maps
 
-VERSION = '12'
+VERSION = '13'
 ADDITIVE_OVERLAY_MARK = '+'
 
 
@@ -21,7 +21,7 @@ def is_additive_overlay(name):
     return str(name or '').strip().endswith(ADDITIVE_OVERLAY_MARK)
 CORE_NODE, MAPS_NODE = 'ZZZ_Toon', 'ZZZ_Toon_Maps'
 BASE_TINT, ALPHA_MUL = 'ZZZ_BaseTint', 'ZZZ_AlphaMul'   # nodes game_bridge rewires for live morphs
-HAIR_SPEC, HAIR_SATURATION = 0.24, 1.15
+HAIR_SPEC, HAIR_SATURATION = 0.24, 1.00
 FACE_GLOW, FACE_TERMINATOR = 0.3, (1.0, 0.78, 0.70, 1.0)
 STOPS = (0.0, 0.2, 0.4, 0.6, 0.8)   # floor(clamp(R*5, 0, 4)) = 0..4 -> id = 4 - f
 
@@ -34,11 +34,12 @@ DEFAULTS = {
     'Glossiness': 0.5,
     'Emission': 0.0,
     'SkinMatId': 5,
+    'SpecularColor': (1.0, 1.0, 1.0, 1.0),
     'UseMatCapMask': 0.0,
     'EmissionIntensity': 1.0,
     'EyeColorIntensity': 1.0,
 }
-COLORS = {'Color'}
+COLORS = {'Color', 'SpecularColor'}
 for _k in range(1, 6):
     _s = '' if _k == 1 else str(_k)
     DEFAULTS.update({
@@ -297,6 +298,9 @@ def wire(tree, core, maps, role, tex, p, color, alpha, caps, transparent=False, 
     if role == 'hair' and dom == 3:
         core.inputs['Hair Spec'].default_value = HAIR_SPEC
         core.inputs['Saturation'].default_value = HAIR_SATURATION
+        spec_col = p.get('SpecularColor')
+        if spec_col is not None and 'Spec Color' in core.inputs:
+            core.inputs['Spec Color'].default_value = tuple(spec_col[:3]) + (1.0,)
     if role == 'stocking' and dom == 3:
         if 'Stocking Amount' in core.inputs:
             core.inputs['Stocking Amount'].default_value = 0.85
