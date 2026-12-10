@@ -4,7 +4,7 @@
 Python source code is MIT licensed; exported .blend node assets are CC BY 4.0.
 """
 
-__version__ = '0.5.0'
+__version__ = '0.5.1'
 
 
 def build_all(owner='zzz_toon', reuse_existing=True):

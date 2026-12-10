@@ -1,4 +1,4 @@
-# ZZZ_Toon 着色器完整实现流程（v0.5.0 · Blender 5.3 原生 NPR）
+# ZZZ_Toon 着色器完整实现流程（v0.5.1 · Blender 5.3 原生 NPR）
 
 本文按仓库 `zzz_toon/` 的实际源码与 `ZZZ_Toon_Core.blend` 的实际结构编写：端口数量、子组名称、四条数据链路都取自代码与实测，公式按节点连线逐项对应。旧的 v0.4.x（Goo Engine 4.4）文档口径已作废，若看到 `_ZZZ_01`~`_ZZZ_13` 命名或 `ScreenspaceInfo` / `ShaderNodeShaderInfo` 的描述，那是历史版本。
 
