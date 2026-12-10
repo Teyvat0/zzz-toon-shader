@@ -21,17 +21,59 @@ _TALL_NODES = {
 }
 
 
+_MATH_LABELS = {
+    'ADD': '相加', 'SUBTRACT': '相减', 'MULTIPLY': '相乘', 'DIVIDE': '相除',
+    'MULTIPLY_ADD': '乘加', 'POWER': '幂运算', 'SQRT': '开平方', 'ABSOLUTE': '绝对值',
+    'MINIMUM': '取较小值', 'MAXIMUM': '取较大值', 'LESS_THAN': '小于判定',
+    'GREATER_THAN': '大于判定', 'COMPARE': '近似相等', 'FLOOR': '向下取整',
+}
+_VMATH_LABELS = {
+    'ADD': '向量相加', 'SUBTRACT': '向量相减', 'MULTIPLY': '向量逐项相乘',
+    'DOT_PRODUCT': '点积', 'CROSS_PRODUCT': '叉积', 'SCALE': '向量缩放',
+    'NORMALIZE': '向量归一化', 'LENGTH': '向量长度', 'MINIMUM': '向量取较小', 'MAXIMUM': '向量取较大',
+}
+
+
+def _auto_label_shader_nodes(nt):
+    for n in nt.nodes:
+        if n.bl_idname in ('NodeFrame', 'NodeGroupInput', 'NodeGroupOutput', 'NodeReroute'):
+            continue
+        if (getattr(n, 'label', '') or '').strip():
+            continue
+        if n.bl_idname == 'ShaderNodeMath':
+            n.label = _MATH_LABELS.get(n.operation, n.operation)
+        elif n.bl_idname == 'ShaderNodeVectorMath':
+            n.label = _VMATH_LABELS.get(n.operation, n.operation)
+        elif n.bl_idname in ('ShaderNodeMix', 'ShaderNodeMixRGB'):
+            n.label = '混合'
+        elif n.bl_idname == 'ShaderNodeNewGeometry':
+            n.label = '几何表面信息'
+        elif n.bl_idname == 'ShaderNodeSeparateColor':
+            n.label = '拆解色彩通道'
+        elif n.bl_idname == 'ShaderNodeCombineColor':
+            n.label = '合成色彩通道'
+        elif n.bl_idname == 'ShaderNodeSeparateXYZ':
+            n.label = '拆解 XYZ 分量'
+        elif n.bl_idname == 'ShaderNodeCombineXYZ':
+            n.label = '合成 XYZ 向量'
+        elif n.bl_idname == 'ShaderNodeShaderToRGB':
+            n.label = '着色转 RGB'
+        elif n.bl_idname == 'ShaderNodeRGBToBW':
+            n.label = '色彩转灰度'
+
+
 def estimate_node_size(node):
-    """Estimate (width, height) in node-editor pixels without needing a GUI."""
+    """估算节点在编辑器中的像素宽高 (width, height)，兼容无头模式。"""
     if node.bl_idname == 'NodeReroute':
-        return (24.0, 28.0)
-    width = float(getattr(node, 'width', 140.0) or 140.0)
+        return (28.0, 28.0)
     vis_in = sum(1 for s in node.inputs if not s.hide and s.enabled)
     vis_out = sum(1 for s in node.outputs if not s.hide and s.enabled)
-    base_h = 120.0 if node.bl_idname in _TALL_NODES else 76.0
-    if node.bl_idname == 'ShaderNodeGroup':
-        base_h = 96.0
-    height = max(base_h, 42.0 + 24.0 * max(vis_in, vis_out, 1))
+    raw_w = float(getattr(node, 'width', 140.0) or 140.0)
+    if node.bl_idname in ('ShaderNodeTexImage', 'ShaderNodeValToRGB'):
+        return (max(raw_w, 248.0), max(240.0, 56.0 + 24.0 * max(vis_in, vis_out, 1)))
+    width = max(raw_w, 210.0 if node.bl_idname == 'ShaderNodeGroup' else 165.0)
+    base_h = 128.0 if node.bl_idname in _TALL_NODES else (112.0 if node.bl_idname == 'ShaderNodeGroup' else 92.0)
+    height = max(base_h, 54.0 + 24.0 * max(vis_in, vis_out, 1))
     return (width, height)
 
 
@@ -50,15 +92,13 @@ def hide_unused_group_inputs(nt):
         node.width = max(float(node.width or 140.0), 175.0)
 
 
-def layout_group(nt, *, frame_order=None, x_gap=110.0, y_pad=56.0, frame_gap=140.0,
+def layout_group(nt, *, frame_order=None, x_gap=110.0, y_pad=64.0, frame_gap=160.0,
                  origin_x=0.0, origin_y=0.0):
-    """Deterministic DAG column layout with strict non-overlapping node & frame boxes.
-
-    - All NodeFrame.location stay at (0, 0) so child coordinates remain world-aligned.
-    - When `frame_order` is given, nodes in stage k occupy disjoint X columns strictly to
-      the right of stage k-1, guaranteeing Frame bounding boxes never collide.
-    """
+    """确定性 DAG 分列防重叠排版，并自动为未标注节点补充中文标签。"""
     hide_unused_group_inputs(nt)
+    _auto_label_shader_nodes(nt)
+    y_pad = max(float(y_pad), 64.0)
+    frame_gap = max(float(frame_gap), 160.0)
 
     for fr in nt.nodes:
         if fr.bl_idname == 'NodeFrame':
