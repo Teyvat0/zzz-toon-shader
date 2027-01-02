@@ -8,7 +8,7 @@ import bpy
 from .toon_lib import G
 from . import toon_build, toon_maps
 
-VERSION = '13'
+VERSION = '14'
 ADDITIVE_OVERLAY_MARK = '+'
 
 
@@ -32,6 +32,7 @@ DEFAULTS = {
     'NoseLineLkDnDisp': 0.62,
     'AlbedoSmoothness': 0.03,
     'Glossiness': 0.5,
+    'SpecIntensity': 0.1,
     'Emission': 0.0,
     'SkinMatId': 5,
     'SpecularColor': (1.0, 1.0, 1.0, 1.0),
@@ -49,9 +50,14 @@ for _k in range(1, 6):
         'EmissionColor' + _s: (0.0, 0.0, 0.0, 1.0),
         'MatCapColorTint' + _s: (1.0, 1.0, 1.0, 1.0),
         'MatCapColorBurst' + _s: 1.0, 'MatCapAlphaBurst' + _s: 1.0, 'MatCapBlendMode' + _s: 0,
-        'HighlightShape' + _s: 0.6,
+        'HighlightShape' + _s: 0.0,
+        'SpecularColor' + _s: (1.0, 1.0, 1.0, 1.0),
+        'SpecularRange' + _s: 0.35,
+        'ToonSpecular' + _s: 1.0,
+        'ModelSize' + _s: 5.0,
         'ShapeSoftness' + _s: 0.1,
     })
+    COLORS.add('SpecularColor' + _s)
     COLORS.update(('ShallowColor' + _s, 'ShadowColor' + _s, 'OutlineColor' + _s, 'EmissionColor' + _s, 'MatCapColorTint' + _s))
 
 
@@ -98,15 +104,18 @@ def nodes(tree, owner, output, x=200, y=200):
     return core, maps
 
 
-def ramp(g, fac, p, base, x, y):
-    """Per-material-id colour via a constant ColorRamp (id k <-> suffix k+1)."""
+def ramp(g, fac, p, base, x, y, *, discrete=False):
+    """Per-material-id colour via a ColorRamp (id k <-> suffix k+1).
+
+    LINEAR 让 id 落在两槽之间时平滑混合；CONSTANT 会把整片面（裙褶）硬切到某个槽的
+    色相上，出现整片偏黄。"""
     r = g.n('ShaderNodeValToRGB', x, y)
-    r.color_ramp.interpolation = 'CONSTANT'
+    r.color_ramp.interpolation = 'CONSTANT' if discrete else 'LINEAR'
     el = r.color_ramp.elements
-    while len(el) < 5:
-        el.new(0.5)
+    el[1].position = STOPS[-1]
+    for stop in STOPS[1:-1]:
+        el.new(stop)
     for f, e in enumerate(el):
-        e.position = STOPS[f]
         e.color = p[base + suffix(4 - f + 1)]
     g.set(r.inputs[0], fac)
     return r.outputs[0]
@@ -117,10 +126,10 @@ def _scalar_ramp(g, fac, p, base, x, y, *, lo=0.0, hi=10.0):
     r = g.n('ShaderNodeValToRGB', x, y)
     r.color_ramp.interpolation = 'CONSTANT'
     el = r.color_ramp.elements
-    while len(el) < 5:
-        el.new(0.5)
+    el[1].position = STOPS[-1]
+    for stop in STOPS[1:-1]:
+        el.new(stop)
     for f, e in enumerate(el):
-        e.position = STOPS[f]
         val = max(lo, min(hi, float(p[base + suffix(4 - f + 1)])))
         e.color = (val, val, val, 1.0)
     g.set(r.inputs[0], fac)
@@ -150,15 +159,17 @@ def live_vectors(tree, core):
 
 def wire_caps(tree, c, mp, caps):
     """One image per id (already UV-mapped by Maps), picked by the id decoded from OtherData.
-    caps: [(suffix_index 1..5, image node, tint rgb, alpha amount, blend mode)]"""
+    caps: [(suffix_index 1..5, image node, tint rgb, alpha amount, blend mode[, color_burst])]"""
     if not (c and mp and caps):
         return
     g = G(tree)
     x0, y0 = c.location.x, c.location.y
     # id 1.0 would land in segment 5 and 8-bit dither flips it to 4: clamp to [0, 4]
     f = g.math('MINIMUM', g.math('MAXIMUM', g.math('FLOOR', g.math('MULTIPLY', mp.outputs['ID'], 5.0, x=x0 - 500, y=y0 - 600), x=x0 - 400, y=y0 - 600), 0.0, x=x0 - 380, y=y0 - 600), 4.0, x=x0 - 350, y=y0 - 600)
-    col = alp = mod = None
-    for k, (suf, t, tint, a, mode) in enumerate(caps):
+    col = alp = mod = brst = None
+    for k, entry in enumerate(caps):
+        suf, t, tint, a, mode = entry[:5]
+        burst = float(entry[5]) if len(entry) >= 6 else 1.0
         y = y0 - 700 - 200 * k
         t.extension = 'EXTEND'
         sel = g.math('COMPARE', f, float(5 - suf), 0.1, x=x0 - 150, y=y)
@@ -166,12 +177,16 @@ def wire_caps(tree, c, mp, caps):
         cc = g.vmath('SCALE', tc.outputs[0], sel, x=x0 - 50, y=y).outputs[0]
         aa = g.math('MULTIPLY', sel, a, x=x0 - 50, y=y - 60)
         mm = g.math('MULTIPLY', sel, float(mode), x=x0 - 50, y=y - 100)
+        bb = g.math('MULTIPLY', sel, burst, x=x0 - 50, y=y - 140)
         col = cc if col is None else g.vmath('ADD', col, cc, x=x0 + 50, y=y).outputs[0]
         alp = aa if alp is None else g.math('ADD', alp, aa, x=x0 + 50, y=y - 60)
         mod = mm if mod is None else g.math('ADD', mod, mm, x=x0 + 50, y=y - 100)
+        brst = bb if brst is None else g.math('ADD', brst, bb, x=x0 + 50, y=y - 140)
     g.L(col, c.inputs['MatCap'])
     g.L(g.math('MULTIPLY', alp, mp.outputs['MatCap Mask'], x=x0 + 100, y=y0 - 800), c.inputs['MatCap Alpha'])
     g.L(mod, c.inputs['MatCap Mode'])
+    if 'MatCap Color Burst' in c.inputs:
+        g.L(brst, c.inputs['MatCap Color Burst'])
 
 
 def _tints(g, core, maps, p, tex, dom, x, y):
@@ -246,7 +261,7 @@ def wire(tree, core, maps, role, tex, p, color, alpha, caps, transparent=False, 
     am.inputs[1].default_value = 1.0
     if dom == 2 and role != 'eye_shadow' and tex.get('main'):   # eyes: live alpha x painted alpha
         g.L(tex['main'].outputs['Alpha'], am.inputs[1])
-    elif transparent and tex.get('main'):   # glass: live alpha x painted alpha, same chain as eyes
+    elif (transparent or additive) and tex.get('main'):   # transparent / additive: live alpha x painted alpha
         g.L(tex['main'].outputs['Alpha'], am.inputs[1])
     g.L(am.outputs[0], core.inputs['Alpha'])
     # Only Domain 3 (body/hair/wing) feeds tangent-space lightmap & data into Maps
@@ -257,7 +272,8 @@ def wire(tree, core, maps, role, tex, p, color, alpha, caps, transparent=False, 
         for name in ('Normal', 'Shade Bias', 'AO', 'Metal', 'Spec Mask'):
             g.L(maps.outputs[name], core.inputs[name])
         # AlbedoSmoothness / Glossiness / HighlightShape / ShapeSoftness / Albedo Purify
-        core.inputs['Albedo Purify'].default_value = 0.35
+        # 暗部渐进提纯已在 ToonBands 按 N·L 隔离受光面与极暗黑丝，非皮肤默认 1.0 开启
+        core.inputs['Albedo Purify'].default_value = 1.0
         core.inputs['Softness'].default_value = max(0.005, min(0.35, float(p.get('AlbedoSmoothness', 0.03))))
         gloss = max(0.0, min(1.0, float(p.get('Glossiness', 0.5))))
         if tex.get('data2'):
@@ -302,18 +318,23 @@ def wire(tree, core, maps, role, tex, p, color, alpha, caps, transparent=False, 
         if spec_col is not None and 'Spec Color' in core.inputs:
             core.inputs['Spec Color'].default_value = tuple(spec_col[:3]) + (1.0,)
     if role == 'stocking' and dom == 3:
+        # 游戏丝袜是不透肉深色织物：默认关闭菲涅尔透肉；纯 PMX 预设自行开启。
         if 'Stocking Amount' in core.inputs:
-            core.inputs['Stocking Amount'].default_value = 0.85
-            core.inputs['Stocking Density'].default_value = 0.62
+            core.inputs['Stocking Amount'].default_value = 0.0
+            core.inputs['Stocking Density'].default_value = 0.85
             core.inputs['Stocking Power'].default_value = 2.2
     elif role == 'weapon' and dom == 3:
         core.inputs['Chrome'].default_value = 1.15
         core.inputs['Metal Diffuse Darken'].default_value = 0.94
         if not tex.get('data'):
-            core.inputs['Metal'].default_value = 0.85
-            core.inputs['Spec Mask'].default_value = 0.85
-            core.inputs['Glossiness'].default_value = 0.80
-            core.inputs['Spec Soft'].default_value = 0.06
+            # 无 _OtherDataTex 时必须先断开上面默认连入的 Maps 输出，否则 default_value 会被连线 0.0 覆盖
+            for sock_name, val in (('Metal', 0.85), ('Spec Mask', 0.85), ('Spec Soft', 0.06)):
+                sock = core.inputs[sock_name]
+                for lnk in list(sock.links):
+                    tree.links.remove(lnk)
+                sock.default_value = val
+            if not tex.get('data2'):
+                core.inputs['Glossiness'].default_value = 0.80
     elif role == 'fx':
         if tex.get('main') and not am.inputs[1].is_linked:
             g.L(tex['main'].outputs['Alpha'], am.inputs[1])
